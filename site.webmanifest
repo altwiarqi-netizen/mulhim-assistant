@@ -1,0 +1,29 @@
+{
+ "name": "مساعد جائزة ملهم",
+ "short_name": "مساعد ملهم",
+ "lang": "ar",
+ "dir": "rtl",
+ "start_url": "./index.html",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f7f8fa",
+ "theme_color": "#0b2740",
+ "description": "أداة غير رسمية لمساعدة المتقدمين لجائزة ملهم في تنظيم الشواهد وتجهيز ملفات المشاركة.",
+ "icons": [
+  {
+   "src": "assets/icon128.png",
+   "sizes": "128x128",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/apple-touch-icon.png",
+   "sizes": "180x180",
+   "type": "image/png"
+  },
+  {
+   "src": "assets/icon512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
