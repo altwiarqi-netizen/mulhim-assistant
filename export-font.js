@@ -2,7 +2,8 @@ import {getFile, saveFile} from './db.js';
 import {EXPORT_FONT_FAMILY, PDF_BODY_FONT} from './export-rules.js';
 
 // Web copy: the export uses Simplified Arabic when the device has it. On devices without it (an iPad, for
-// example) it uses any font file the participant chooses, and tells them which font went into the file.
+// example) it uses the font the participant chose earlier, otherwise the Arabic font that ships with the tool,
+// and tells them which font went into the file. It never stops to ask for a font.
 const FONT_RECORD_ID = 'mulhim-export-simplified-arabic-v1';
 const STANDARD_FONT = {name: 'Simplified Arabic', standard: true, arabic: true};
 let readyFont = null;
@@ -100,8 +101,16 @@ export async function ensureExportFont() {
           const face = await activate(bytes);
           currentFont = describe(bytes, saved.name);
           return face;
-        } catch { /* Ask for a font file. */ }
+        } catch { /* Fall through to the font that ships with the tool. */ }
       }
+      // No Simplified Arabic and no chosen font: use the open-licence Arabic font that ships with the tool
+      // instead of stopping. The participant can still pick another font from "تغيير الخط".
+      try {
+        const bundled = await (await fetch('assets/arabic.ttf')).arrayBuffer();
+        const face = await activate(bundled);
+        currentFont = describe(bundled, 'Noto Naskh Arabic');
+        return face;
+      } catch { /* Only now ask for a font file. */ }
       throw new ExportFontMissingError();
     }
   })().catch(error => { loading = null; throw error; });
