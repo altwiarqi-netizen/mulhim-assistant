@@ -103,12 +103,13 @@ export async function ensureExportFont() {
           return face;
         } catch { /* Fall through to the font that ships with the tool. */ }
       }
-      // No Simplified Arabic and no chosen font: use the open-licence Arabic font that ships with the tool
+      // No Simplified Arabic and no chosen font: use the free font that ships with the tool (FreeSerif,
+      // the closest free match to Simplified Arabic in letter shapes and width)
       // instead of stopping. The participant can still pick another font from "تغيير الخط".
       try {
-        const bundled = await (await fetch('assets/arabic.ttf')).arrayBuffer();
+        const bundled = await (await fetch('assets/export-arabic.ttf')).arrayBuffer();
         const face = await activate(bundled);
-        currentFont = describe(bundled, 'Noto Naskh Arabic');
+        currentFont = describe(bundled, 'FreeSerif');
         return face;
       } catch { /* Only now ask for a font file. */ }
       throw new ExportFontMissingError();

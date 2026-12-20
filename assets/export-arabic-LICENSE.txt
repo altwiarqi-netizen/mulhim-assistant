@@ -1,0 +1,13 @@
+export-arabic.ttf is a subset (Arabic, basic Latin and punctuation only) of FreeSerif from GNU FreeFont,
+made with fontTools pyftsubset. Nothing else in the font was changed.
+
+GNU FreeFont — https://www.gnu.org/software/freefont/
+Copyright (C) 2002-2012 GNU Freefont contributors.
+Licensed under the GNU General Public License, version 3 or later, with the font exception:
+
+  As a special exception, if you create a document which uses this font, and embed this font or unaltered
+  portions of this font into the document, this font does not by itself cause the resulting document to be
+  covered by the GNU General Public License.
+
+Full licence text: https://www.gnu.org/licenses/gpl-3.0.txt
+The complete, unsubsetted font and its sources are available from the GNU FreeFont page above.
