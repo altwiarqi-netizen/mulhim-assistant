@@ -2,7 +2,7 @@ import {manualWriting} from './writing-cleanup.js';
 import {evidenceItems,isDeclaration,itemLabel,itemShortLabel,migrateProject} from './catalog-utils.js';
 import * as db from './db.js';
 import {buildPdf} from './pdf-export.js';
-import {importExportFont} from './export-font.js';
+import {importExportFont,exportFontInfo} from './export-font.js';
 import {formatFileMB, validatePdfSize, exportNotice} from './export-rules.js';
 const catalog=await (await fetch('catalog.json')).json();
 for(const cat of catalog.categories)cat.items=evidenceItems(cat.items);
@@ -12,7 +12,7 @@ function el(tag,text,cls){const e=document.createElement(tag);if(text!==undefine
 function button(text,fn,cls){const b=el('button',text,cls);b.type='button';b.onclick=()=>{if(!busy)run(fn);};return b;}
 function link(text,href){const a=el('a',text,'button');a.href=href;a.target='_blank';a.rel='noopener';return a;}
 function toast(text){const t=$('#toast');t.textContent=text;t.style.display='block';clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display='none',6500);}
-async function run(fn){try{await fn();}catch(e){console.error(e);toast(e.message||'تعذر إكمال العملية');}}
+async function run(fn){try{await fn();}catch(e){console.error(e);toast(e?.message||'تعذر إكمال العملية');}}
 function entry(){return current.entries[selected.id]||(current.entries[selected.id]={practice:'',impact:'',date:'',link:'',reviewed:false,files:[]});}
 function documented(e,item){if(!e)return false;if((e.files||[]).length)return true;if(!item?.linksAllowed)return false;try{const url=new URL(e.link||'');return ['https:','http:'].includes(url.protocol)&&!!url.hostname;}catch{return false;}}
 function stats(){const all=category.items;return {total:all.length,added:all.filter(i=>documented(current.entries[i.id],i)).length,reviewed:all.filter(i=>documented(current.entries[i.id],i)&&current.entries[i.id]?.reviewed).length};}
@@ -70,12 +70,19 @@ function missing(){
  const actions=el('div',undefined,'actions');actions.append(button('تجهيز ملف PDF',exportPDF,'primary next-button'));editor.append(actions);const result=el('div');result.id='exportResult';result.setAttribute('aria-live','polite');editor.append(result);
  const list=el('details');list.append(el('summary','جميع الشواهد'));for(const item of category.items)list.append(button(`${documented(current.entries[item.id],item)?'✓':'○'} ${isDeclaration(item)?'الإقرار':item.criterionTitle+' · '+item.number}`,()=>goItem(item),'missing'));editor.append(list,button('العودة للشواهد',()=>renderEditor()));
 }
+// Web copy: any font file is accepted, and the export continues by itself once the font is in.
+function fontPicker(holder,label){const input=el('input');input.type='file';input.accept='.ttf,.otf,.ttc,.woff,.woff2';input.hidden=true;input.id='exportFontUpload';
+ input.onchange=()=>run(async()=>{const file=input.files[0];if(busy||!file)return;let font;try{font=await importExportFont(file);}catch(e){document.getElementById('fontError')?.remove();const p=el('p',e?.message||'تعذر فتح ملف الخط','notice');p.id='fontError';holder.append(p);return;}finally{input.value='';}discardPrepared();holder.replaceChildren(el('p','أُضيف الخط «'+font.name+'». جارٍ تجهيز الملف…'));await exportPDF();});
+ holder.append(input,button(label,()=>input.click()));}
 async function exportPDF(){
  if(busy)return;await flush();if(!current.participant.name){editParticipant();return;}discardPrepared();
  busy=true;const controls=[...document.querySelectorAll('button,input,textarea,select')].map(e=>[e,e.disabled]);controls.forEach(([e])=>e.disabled=true);const holder=$('#exportResult');holder.replaceChildren();const status=el('p','بدء التجهيز…');status.setAttribute('role','status');const progress=el('progress');progress.max=100;progress.value=0;const controller=new AbortController(),stopCompression=new AbortController(),cancel=el('button','إلغاء');cancel.type='button';cancel.onclick=()=>{controller.abort();status.textContent='جارٍ إلغاء التجهيز…';cancel.disabled=true;};holder.append(status,progress,cancel);
  try{const blob=await buildPdf(structuredClone(current),category,(text,percent)=>{status.textContent=text;if(percent!==undefined)progress.value=percent;},{signal:controller.signal,stopCompressionSignal:stopCompression.signal,onCompressionReady:()=>{progress.value=0;cancel.textContent='إنهاء الضغط وتنزيل المتاح';cancel.onclick=()=>{stopCompression.abort();status.textContent='جارٍ تجهيز أصغر نسخة كاملة متاحة…';cancel.disabled=true;};}});validatePdfSize(blob.size);preparedUrl=URL.createObjectURL(blob);holder.replaceChildren(el('p','الملف جاهز · '+formatFileMB(blob.size)+' ميجابايت'));const notice=exportNotice(blob.size,blob.exportInfo);if(notice)holder.append(el('p',notice,'notice'));
  const download=el('a','تنزيل PDF','button primary next-button');download.href=preparedUrl;download.download='Mulhim-'+current.category+'.pdf';const preview=link('فتح ومعاينة',preparedUrl);holder.append(download,preview);
- }catch(e){holder.replaceChildren(el('p',e.name==='AbortError'?'أُلغي التجهيز.':'تعذر تجهيز الملف: '+(e.message||'خطأ غير متوقع'),'notice'));if(e.name==='ExportFontMissingError'){const input=el('input');input.type='file';input.accept='.ttf,.otf';input.hidden=true;input.id='exportFontUpload';input.onchange=()=>run(async()=>{if(busy||!input.files[0])return;const file=input.files[0];input.value='';await importExportFont(file);discardPrepared();holder.replaceChildren(el('p','أُضيف خط Simplified Arabic. أعد تجهيز ملف PDF.'));});holder.append(input,button('اختيار ملف الخط',()=>input.click()));}console.error(e);}finally{busy=false;controls.forEach(([e,disabled])=>e.disabled=disabled);if($('#saveStatus'))$('#saveStatus').textContent='محفوظ تلقائيًا';}
+ let shareFile=null;try{shareFile=new File([blob],download.download,{type:'application/pdf'});}catch{}
+ if(shareFile&&navigator.maxTouchPoints>0&&navigator.canShare?.({files:[shareFile]}))holder.append(button('حفظ أو مشاركة الملف',()=>navigator.share({files:[shareFile]}).catch(e=>{if(e?.name!=='AbortError')throw e;})));
+ const font=exportFontInfo();if(!font.standard){holder.append(el('p','الخط المستخدم في الملف: «'+font.name+'» بدل Simplified Arabic. راجع شرط الخط في ضوابط الجائزة قبل التقديم.'+(font.arabic===false?' ويبدو أن هذا الخط لا يدعم الحروف العربية، فتظهر النصوص العربية بخط الجهاز.':''),'notice'));fontPicker(holder,'تغيير الخط');}
+ }catch(e){holder.replaceChildren(el('p',e?.name==='AbortError'?'أُلغي التجهيز.':'تعذر تجهيز الملف: '+(e?.message||'خطأ غير متوقع'),'notice'));if(e?.name==='ExportFontMissingError')fontPicker(holder,'اختيار ملف الخط');console.error(e);}finally{busy=false;controls.forEach(([e,disabled])=>e.disabled=disabled);if($('#saveStatus'))$('#saveStatus').textContent='محفوظ تلقائيًا';}
 }
 $('#home').onclick=()=>run(home);$('#restore').onclick=()=>{if(!busy)$('#import').click();};$('#import').onchange=()=>run(async()=>{if(!$('#import').files[0])return;await flush();const p=await db.restore($('#import').files[0],catalog);$('#import').value='';await open(p);toast('استُعيدت المشاركة مع مرفقاتها');});
 run(home);

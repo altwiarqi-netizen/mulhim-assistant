@@ -28,7 +28,7 @@ async function overlay(out,page,c){
 export async function buildPdf(project,cat,notify=()=>{},{signal,stopCompressionSignal,onCompressionReady}={}){
  const check=()=>{if(signal?.aborted)throw new DOMException('أُلغي التجهيز','AbortError');};const yieldUI=async()=>{check();await new Promise(resolve=>setTimeout(resolve,0));check();};
  notify('فتح القالب…',0);await yieldUI();
- notify('التحقق من خط Simplified Arabic…',1);await ensureExportFont();check();
+ notify('التحقق من الخط…',1);await ensureExportFont();check();
  cat={...cat,items:evidenceItems(cat.items)};
  const src=await PDFDocument.load(await (await fetch(cat.template)).arrayBuffer());const out=await PDFDocument.create();out.setTitle('ملف مشاركة - '+(project.participant.name||cat.name));out.setProducer('مساعد جائزة ملهم');out.setCreator('مساعد جائزة ملهم');out.setSubject('أُعد هذا الملف باستخدام أداة مساعد جائزة ملهم');out.setKeywords(['مساعد جائزة ملهم','ملف مشاركة']);
  const indices=[...new Set([0,...cat.items.map(item=>item.page)])];const copied=await out.copyPages(src,indices);const templatePages=await out.embedPages(copied.slice(1));const templates=new Map(indices.slice(1).map((n,i)=>[n,templatePages[i]]));const cover=copied[0];out.addPage(cover);const guideTop=coverGuideTop[cat.id];if(guideTop!==undefined)cover.drawRectangle({x:30,y:cover.getHeight()-780,width:526,height:780-guideTop,color:rgb(1,1,1)});const {c,g}=canvas(cover.getWidth(),cover.getHeight());

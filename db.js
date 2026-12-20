@@ -1,10 +1,12 @@
 import {migrateProject} from './catalog-utils.js';
 const ready=new Promise((resolve,reject)=>{const r=indexedDB.open('mulhim-assistant-v1',1);r.onupgradeneeded=()=>{r.result.createObjectStore('projects',{keyPath:'id'});r.result.createObjectStore('files',{keyPath:'id'});};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
-async function tx(store,mode,fn){const db=await ready;return new Promise((resolve,reject)=>{const t=db.transaction(store,mode);let r;try{r=fn(t.objectStore(store));}catch(e){reject(e);return}t.oncomplete=()=>resolve(r?.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error||new Error('تعذر الحفظ'));});}
+async function tx(store,mode,fn){const db=await ready;return new Promise((resolve,reject)=>{const t=db.transaction(store,mode);let r;try{r=fn(t.objectStore(store));}catch(e){reject(e);return}const fail=e=>reject(e?.target?.error||t.error||new Error('تعذر الحفظ على هذا الجهاز'));t.oncomplete=()=>resolve(r?.result);t.onerror=fail;t.onabort=fail;});}
 export const listProjects=()=>tx('projects','readonly',s=>s.getAll());
 export const saveProject=p=>tx('projects','readwrite',s=>s.put(p));
-export const saveFile=f=>tx('files','readwrite',s=>s.put(f));
-export const getFile=id=>tx('files','readonly',s=>s.get(id));
+// Web copy: files are stored as raw bytes. Safari refuses Blob/File objects in IndexedDB in Private Browsing;
+// bytes work in every browser. Records saved earlier as {blob} are still read as they are.
+export async function saveFile(f){const {blob,...rest}=f;const record=blob?{...rest,bytes:await blob.arrayBuffer(),type:blob.type||''}:f;return tx('files','readwrite',s=>s.put(record));}
+export async function getFile(id){const r=await tx('files','readonly',s=>s.get(id));if(r&&!r.blob&&r.bytes)r.blob=new Blob([r.bytes],{type:r.type||''});return r;}
 export const removeFile=id=>tx('files','readwrite',s=>s.delete(id));
 export async function deleteProject(p){for(const a of Object.values(p.entries))for(const f of a.files||[])await removeFile(f.id);await tx('projects','readwrite',s=>s.delete(p.id));}
 export async function digest(file){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))].map(x=>x.toString(16).padStart(2,'0')).join('');}
