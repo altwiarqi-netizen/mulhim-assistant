@@ -111,8 +111,10 @@ export async function ensureExportFont() {
         const face = await activate(bundled);
         currentFont = describe(bundled, 'FreeSerif');
         return face;
-      } catch { /* Only now ask for a font file. */ }
-      throw new ExportFontMissingError();
+      } catch { /* Even that failed (offline, blocked file). */ }
+      // Never stop to ask: the text is drawn with the device's own default font.
+      currentFont = {name: 'خط الجهاز', standard: false, arabic: undefined};
+      return null;
     }
   })().catch(error => { loading = null; throw error; });
   return loading;
